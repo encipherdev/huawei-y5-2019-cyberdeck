@@ -1,0 +1,38 @@
+diff --git a/drivers/block/zram/zram_drv.c b/drivers/block/zram/zram_drv.c
+index 5fada383e..ebd26517b 100644
+--- a/drivers/block/zram/zram_drv.c
++++ b/drivers/block/zram/zram_drv.c
+@@ -47,7 +47,7 @@ static DEFINE_MUTEX(zram_index_mutex);
+ 
+ static int zram_major;
+ static struct zram *zram_devices;
+-static const char *default_compressor = "lzo";
++static const char *default_compressor = "lz4";
+ 
+ /*
+  * We don't need to see memory allocation errors more than once every 1
+diff --git a/drivers/misc/mediatek/connectivity/Makefile b/drivers/misc/mediatek/connectivity/Makefile
+index af87f24c1..1c9958ee6 100755
+--- a/drivers/misc/mediatek/connectivity/Makefile
++++ b/drivers/misc/mediatek/connectivity/Makefile
+@@ -91,14 +91,18 @@ ifneq ($(KERNELRELEASE),)
+         subdir-ccflags-y += -D MTK_WCN_REMOVE_KERNEL_MODULE
+         subdir-ccflags-y += -D MTK_WCN_BUILT_IN_DRIVER
+         subdir-ccflags-y += -Wno-error
+-        ifneq (,$(wildcard $(ABS_PATH_TO_WMT_DRV)))
++        export AUTOCONF_H := $(srctree)/include/generated/autoconf.h
++        subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/wmt_drv/common_main/include
++        subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/wmt_drv/common_main/linux/include
++        subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/wmt_drv/common_main/core/include
++        subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/wmt_drv/debug_utility
++        subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/wmt_drv/common_main/platform/include
+             obj-y += wmt_drv/
+             obj-y += wmt_chrdev_wifi/
+             obj-y += wlan_drv_gen4m/
+             obj-y += fmradio/
+             obj-y += bt/
+             obj-y += gps_drv/
+-        endif
+     endif
+ 
+ # Otherwise we were called directly from the command line;
