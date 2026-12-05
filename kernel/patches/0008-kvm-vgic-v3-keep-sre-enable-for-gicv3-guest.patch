@@ -1,0 +1,29 @@
+diff --git a/virt/kvm/arm/hyp/vgic-v3-sr.c b/virt/kvm/arm/hyp/vgic-v3-sr.c
+index 3947095cc..bdb3cac30 100644
+--- a/virt/kvm/arm/hyp/vgic-v3-sr.c
++++ b/virt/kvm/arm/hyp/vgic-v3-sr.c
+@@ -250,6 +250,12 @@ void __hyp_text __vgic_v3_restore_state(struct kvm_vcpu *vcpu)
+ 	if (!cpu_if->vgic_sre) {
+ 		write_gicreg(0, ICC_SRE_EL1);
+ 		isb();
++	} else {
++		write_gicreg(read_gicreg(ICC_SRE_EL2) | ICC_SRE_EL2_ENABLE,
++			     ICC_SRE_EL2);
++		isb();
++		write_gicreg(1, ICC_SRE_EL1);
++		isb();
+ 	}
+ 
+ 	val = read_gicreg(ICH_VTR_EL2);
+@@ -309,8 +315,9 @@ void __hyp_text __vgic_v3_restore_state(struct kvm_vcpu *vcpu)
+ 	 * Prevent the guest from touching the GIC system registers if
+ 	 * SRE isn't enabled for GICv3 emulation.
+ 	 */
+-	write_gicreg(read_gicreg(ICC_SRE_EL2) & ~ICC_SRE_EL2_ENABLE,
+-		     ICC_SRE_EL2);
++	if (!cpu_if->vgic_sre)
++		write_gicreg(read_gicreg(ICC_SRE_EL2) & ~ICC_SRE_EL2_ENABLE,
++			     ICC_SRE_EL2);
+ }
+ 
+ void __hyp_text __vgic_v3_init_lrs(void)

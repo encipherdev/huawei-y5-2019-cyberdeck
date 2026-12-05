@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Kansas Linux <kansas@local>
+Date: Sat, 5 Dec 2026 16:05:00 +0300
+Subject: [PATCH 1/2] zram: set default compressor to lz4 (KansasBeast)
+
+---
+ drivers/block/zram/zram_drv.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/block/zram/zram_drv.c b/drivers/block/zram/zram_drv.c
+index 0000000..1111111 100644
+--- a/drivers/block/zram/zram_drv.c
++++ b/drivers/block/zram/zram_drv.c
+@@ -47,7 +47,7 @@ static DEFINE_MUTEX(zram_index_mutex);
+ 
+ static int zram_major;
+ static struct zram *zram_devices;
+-static const char *default_compressor = "lzo";
++static const char *default_compressor = "lz4";
+ 
+ /*
+  * We don't need to see memory allocation errors more than once every 1
+-- 
+2.45.0

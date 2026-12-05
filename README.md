@@ -17,6 +17,13 @@ Custom kernel patches, dual-boot recovery scripts (Magisk + TWRP 11), and a nati
 - `erecovery_ramdisk` + `erecovery_kernel`: TWRP 11 (`Vol+` with USB plugged in).
 - Always run `fastboot erase misc` if the device keeps booting into `erecovery` or `fastboot` after flashing.
 
+## Bare-Metal Alpine Linux + Hardware KVM
+
+In addition to the Android/chroot Cyberdeck setup, bare-metal **Alpine Linux 3.25.0 (`aarch64`)** and **ARM64 Hardware KVM (`/dev/kvm`)** are maintained in dedicated repositories:
+
+- **[`encipherdev/kansas-alpine-linux`](https://github.com/encipherdev/kansas-alpine-linux)** — Initramfs/boot.img build system (`build_embedded.sh`), `CONSYS_6761` Wi-Fi userspace (`wmt_loader`, `wmt_launcher`), 60 Hz framebuffer refresher (`fb_pan`), Mobile X11 GUI setup, and kernel patches (`0001`–`0009`).
+- **[`encipherdev/kansas-kernel-4.9-kvm`](https://github.com/encipherdev/kansas-kernel-4.9-kvm)** — Patched `4.9.117` kernel source with `fbcon`, built-in `CONSYS_6761` Wi-Fi (`ioremap_wc` fix), `skip_initramfs` bypass, and ARM64 KVM (`VGICv3` SRE + `S1PTW` readonly memslot fixes for EDK2 UEFI / Windows 11 ARM64 / Fedora 45 Live VMs).
+
 ## Release Assets
 
 Prebuilt binaries are attached to the GitHub Release:

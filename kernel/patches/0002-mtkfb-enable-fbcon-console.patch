@@ -1,0 +1,171 @@
+diff --git a/drivers/misc/mediatek/video/mt6761/videox/mtkfb.c b/drivers/misc/mediatek/video/mt6761/videox/mtkfb.c
+index 410413d60..34643b5a4 100755
+--- a/drivers/misc/mediatek/video/mt6761/videox/mtkfb.c
++++ b/drivers/misc/mediatek/video/mt6761/videox/mtkfb.c
+@@ -569,9 +569,11 @@ static int mtkfb_pan_display_impl(struct fb_var_screeninfo *var,
+ 		return ret;
+ 	}
+ 
++#if !defined(CONFIG_FRAMEBUFFER_CONSOLE)
+ 	DISPCHECK("pan_display: offset(%u,%u), res(%u,%u), resv(%u,%u)\n",
+ 		  var->xoffset, var->yoffset, info->var.xres, info->var.yres,
+ 		  info->var.xres_virtual, info->var.yres_virtual);
++#endif
+ 
+ 	info->var.yoffset = var->yoffset;
+ 	offset = var->yoffset * info->fix.line_length;
+@@ -579,11 +581,15 @@ static int mtkfb_pan_display_impl(struct fb_var_screeninfo *var,
+ 	vaStart = info->screen_base + offset;
+ 	vaEnd = vaStart + info->var.yres * info->fix.line_length;
+ 
++#if !defined(CONFIG_FRAMEBUFFER_CONSOLE)
+ 	DISPCHECK("fb dump: 0x%08x, 0x%08x, 0x%08x, 0x%08x\n",
+ 				*(unsigned int *)vaStart,
+ 				*(unsigned int *)(vaStart+4),
+ 				*(unsigned int *)(vaStart+8),
+ 				*(unsigned int *)(vaStart+0xC));
++#endif
++
++	__flush_dcache_area(vaStart, (size_t)(vaEnd - vaStart));
+ 
+ 	session_input = kzalloc(sizeof(*session_input), GFP_KERNEL);
+ 	if (!session_input) {
+@@ -653,6 +659,42 @@ static int mtkfb_pan_display_impl(struct fb_var_screeninfo *var,
+ }
+ 
+ 
++#if defined(CONFIG_FRAMEBUFFER_CONSOLE)
++static void mtkfb_con_fillrect(struct fb_info *info,
++			       const struct fb_fillrect *rect);
++static void mtkfb_con_copyarea(struct fb_info *info,
++			       const struct fb_copyarea *area);
++static void mtkfb_con_imageblit(struct fb_info *info,
++				const struct fb_image *image);
++
++static int mtkfb_setcolreg(unsigned int regno, unsigned int red,
++			   unsigned int green, unsigned int blue,
++			   unsigned int transp, struct fb_info *info)
++{
++	struct fb_var_screeninfo *var = &info->var;
++	u32 *pal = info->pseudo_palette;
++
++	if (info->fix.visual != FB_VISUAL_TRUECOLOR)
++		return -EINVAL;
++	if (regno >= 16 || !pal)
++		return -EINVAL;
++
++	red   >>= 16 - var->red.length;
++	green >>= 16 - var->green.length;
++	blue  >>= 16 - var->blue.length;
++
++	pal[regno] = (red << var->red.offset) |
++		     (green << var->green.offset) |
++		     (blue << var->blue.offset);
++
++	if (var->transp.length)
++		pal[regno] |= ((1u << var->transp.length) - 1u)
++			      << var->transp.offset;
++
++	return 0;
++}
++#endif
++
+ /* Set fb_info.fix fields and also updates fbdev.
+  * When calling this fb_info.var must be set up already.
+  */
+@@ -691,11 +733,21 @@ static void set_fb_fix(struct mtkfb_device *fbdev)
+ 	fix->smem_start = fbdev->fb_pa_base;
+ 
+ 	fix->xpanstep = 0;
++#if defined(CONFIG_FRAMEBUFFER_CONSOLE)
++	fix->ypanstep = 0;
++#else
+ 	fix->ypanstep = 1;
++#endif
+ 
++#if defined(CONFIG_FRAMEBUFFER_CONSOLE)
++	fbops->fb_fillrect = mtkfb_con_fillrect;
++	fbops->fb_copyarea = mtkfb_con_copyarea;
++	fbops->fb_imageblit = mtkfb_con_imageblit;
++#else
+ 	fbops->fb_fillrect = cfb_fillrect;
+ 	fbops->fb_copyarea = cfb_copyarea;
+ 	fbops->fb_imageblit = cfb_imageblit;
++#endif
+ }
+ 
+ 
+@@ -1879,6 +1931,56 @@ static int mtkfb_pan_display_proxy(struct fb_var_screeninfo *var,
+ 	return mtkfb_pan_display_impl(var, info);
+ }
+ 
++#if defined(CONFIG_FRAMEBUFFER_CONSOLE)
++#define MTKFB_CON_FLUSH_MS	30
++
++static struct fb_info *mtkfb_con_info;
++static atomic_t mtkfb_con_dirty = ATOMIC_INIT(0);
++
++static void mtkfb_con_flush(struct work_struct *work);
++static DECLARE_DELAYED_WORK(mtkfb_con_work, mtkfb_con_flush);
++
++static void mtkfb_con_flush(struct work_struct *work)
++{
++	struct fb_info *info = mtkfb_con_info;
++
++	if (!info)
++		return;
++
++	if (atomic_xchg(&mtkfb_con_dirty, 0))
++		mtkfb_pan_display_impl(&info->var, info);
++}
++
++static void mtkfb_con_damaged(struct fb_info *info)
++{
++	mtkfb_con_info = info;
++	atomic_set(&mtkfb_con_dirty, 1);
++	schedule_delayed_work(&mtkfb_con_work,
++			      msecs_to_jiffies(MTKFB_CON_FLUSH_MS));
++}
++
++static void mtkfb_con_fillrect(struct fb_info *info,
++			       const struct fb_fillrect *rect)
++{
++	cfb_fillrect(info, rect);
++	mtkfb_con_damaged(info);
++}
++
++static void mtkfb_con_copyarea(struct fb_info *info,
++			       const struct fb_copyarea *area)
++{
++	cfb_copyarea(info, area);
++	mtkfb_con_damaged(info);
++}
++
++static void mtkfb_con_imageblit(struct fb_info *info,
++				const struct fb_image *image)
++{
++	cfb_imageblit(info, image);
++	mtkfb_con_damaged(info);
++}
++#endif /* CONFIG_FRAMEBUFFER_CONSOLE */
++
+ /* Callback table for the frame buffer framework. Some of these pointers
+  * will be changed according to the current setting of fb_info->accel_flags.
+  */
+@@ -1887,9 +1989,16 @@ static struct fb_ops mtkfb_ops = {
+ 	.fb_open = mtkfb_open,
+ 	.fb_release = mtkfb_release,
+ 	.fb_pan_display = mtkfb_pan_display_proxy,
++#if defined(CONFIG_FRAMEBUFFER_CONSOLE)
++	.fb_setcolreg = mtkfb_setcolreg,
++	.fb_fillrect = mtkfb_con_fillrect,
++	.fb_copyarea = mtkfb_con_copyarea,
++	.fb_imageblit = mtkfb_con_imageblit,
++#else
+ 	.fb_fillrect = cfb_fillrect,
+ 	.fb_copyarea = cfb_copyarea,
+ 	.fb_imageblit = cfb_imageblit,
++#endif
+ 	.fb_cursor = mtkfb_soft_cursor,
+ 	.fb_check_var = mtkfb_check_var,
+ 	.fb_set_par = mtkfb_set_par,
